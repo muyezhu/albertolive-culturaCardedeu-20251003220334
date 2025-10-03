@@ -10,95 +10,11 @@ import {
   generateNewsStructuredData,
   CARDEDEU_SEO_KEYWORDS,
 } from "../../lib/seo-utils";
-import { MONTHS } from "../../utils/constants";
-
-// Helper function to strip HTML tags for JSON-LD
-function stripHtmlAndClean(text) {
-  if (!text) return "";
-  return text
-    .replace(/<[^>]*>/g, "")
-    .replace(/&nbsp;/g, " ")
-    .replace(/&amp;/g, "&")
-    .replace(/&lt;/g, "<")
-    .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-// Helper function to get image URL for JSON-LD
-function getImageUrl(newsItem) {
-  const baseUrl = process.env.NEXT_PUBLIC_DOMAIN_URL;
-
-  if (newsItem.imageUploaded) {
-    return newsItem.imageUploaded.startsWith("http")
-      ? newsItem.imageUploaded
-      : `${baseUrl}${newsItem.imageUploaded.startsWith("/") ? "" : "/"}${
-          newsItem.imageUploaded
-        }`;
-  }
-
-  if (newsItem.images?.[0]) {
-    const imagePath = newsItem.images[0];
-    return imagePath.startsWith("http")
-      ? imagePath
-      : `${baseUrl}${imagePath.startsWith("/") ? "" : "/"}${imagePath}`;
-  }
-
-  return `${baseUrl}/static/images/banners/cultura-cardedeu-banner-0.jpeg`;
-}
-
-// Helper function to detect if this is a weekend summary
-function isWeekendSummary(newsItem) {
-  // Check if title contains weekend indicators
-  if (newsItem.title) {
-    return newsItem.title.toLowerCase().includes("cap de setmana");
-  }
-
-  // Fallback: check date range duration
-  if (newsItem.start?.dateTime && newsItem.end?.dateTime) {
-    const startDate = new Date(newsItem.start.dateTime);
-    const endDate = new Date(newsItem.end.dateTime);
-    const daysDiff = Math.ceil((endDate - startDate) / (1000 * 60 * 60 * 24));
-    return daysDiff <= 3; // Weekend summaries are typically 3 days or less
-  }
-
-  return false;
-}
-
-// Helper function to format the summary period in Catalan
-function formatSummaryPeriod(newsItem) {
-  const isWeekend = isWeekendSummary(newsItem);
-
-  // If we have start and end dates, format the range
-  if (newsItem.start?.dateTime && newsItem.end?.dateTime) {
-    const startDate = new Date(newsItem.start.dateTime);
-    const endDate = new Date(newsItem.end.dateTime);
-
-    // Adjust end date to be the last day of the period
-    const adjustedEndDate = new Date(endDate);
-    adjustedEndDate.setDate(adjustedEndDate.getDate() - 1);
-
-    const startDay = startDate.getDate();
-    const endDay = adjustedEndDate.getDate();
-    const month = adjustedEndDate.getMonth();
-    const year = adjustedEndDate.getFullYear();
-
-    const monthName = MONTHS[month];
-    const prefix = isWeekend ? "Cap de setmana del" : "Setmana del";
-
-    return `${prefix} ${startDay} al ${endDay} de ${monthName} de ${year}`;
-  }
-
-  // Fallback to original formattedStart if available
-  if (newsItem.formattedStart) {
-    const prefix = isWeekend ? "Cap de setmana del" : "Setmana del";
-    return `${prefix} ${newsItem.formattedStart}`;
-  }
-
-  return isWeekend ? "Cap de setmana" : "Setmana";
-}
+import {
+  formatSummaryPeriod,
+  formatDateForDisplay,
+} from "../../lib/date-utils";
+import { stripHtmlAndClean, getImageUrl } from "../../lib/utils";
 
 export default function NoticiesPage({ newsSummaries, hasError }) {
   // SEO optimization
@@ -490,18 +406,3 @@ function generateSlug(title, date) {
   return cleanTitle.substring(0, 100);
 }
 
-function formatDateForDisplay(dateStr) {
-  if (!dateStr) return "";
-
-  try {
-    const date = new Date(dateStr);
-    return date.toLocaleDateString("ca-ES", {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    });
-  } catch (error) {
-    console.error("Error formatting date:", error);
-    return "";
-  }
-}
