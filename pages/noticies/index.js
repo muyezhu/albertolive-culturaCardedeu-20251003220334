@@ -50,18 +50,55 @@ function getImageUrl(newsItem) {
 }
 
 // Helper function to detect if this is a weekend summary
+function getDateRange(newsItem) {
+  const startDateTime =
+    newsItem.start?.dateTime || newsItem.startDate || newsItem.start;
+  const endDateTime = newsItem.end?.dateTime || newsItem.endDate || newsItem.end;
+
+  if (!startDateTime || !endDateTime) {
+    return {};
+  }
+
+  const startDate = new Date(startDateTime);
+  const endDate = new Date(endDateTime);
+
+  const adjustedEndDate = new Date(endDate);
+  if (startDate.toDateString() !== endDate.toDateString()) {
+    adjustedEndDate.setDate(adjustedEndDate.getDate() - 1);
+  }
+
+  return { startDate, endDate, adjustedEndDate };
+}
+
 function isWeekendSummary(newsItem) {
   // Check if title contains weekend indicators
   if (newsItem.title) {
-    return newsItem.title.toLowerCase().includes("cap de setmana");
+    const title = newsItem.title.toLowerCase();
+    if (title.includes("cap de setmana")) {
+      return true;
+    }
   }
 
-  // Fallback: check date range duration
-  if (newsItem.start?.dateTime && newsItem.end?.dateTime) {
-    const startDate = new Date(newsItem.start.dateTime);
-    const endDate = new Date(newsItem.end.dateTime);
-    const daysDiff = Math.ceil((endDate - startDate) / (1000 * 60 * 60 * 24));
-    return daysDiff <= 3; // Weekend summaries are typically 3 days or less
+  const { startDate, endDate, adjustedEndDate } = getDateRange(newsItem);
+
+  if (startDate && endDate) {
+    const msPerDay = 1000 * 60 * 60 * 24;
+    const daySpan = Math.ceil(
+      (adjustedEndDate.getTime() - startDate.getTime()) / msPerDay
+    );
+
+    if (daySpan <= 3) {
+      return true;
+    }
+
+    if (daySpan <= 4) {
+      const startDay = startDate.getDay();
+      const nameDay = newsItem.nameDay?.toLowerCase();
+
+      if (startDay === 5 || nameDay === "divendres") {
+        return true;
+      }
+    }
   }
 
   return false;
@@ -72,14 +109,9 @@ function formatSummaryPeriod(newsItem) {
   const isWeekend = isWeekendSummary(newsItem);
 
   // If we have start and end dates, format the range
-  if (newsItem.start?.dateTime && newsItem.end?.dateTime) {
-    const startDate = new Date(newsItem.start.dateTime);
-    const endDate = new Date(newsItem.end.dateTime);
+  const { startDate, adjustedEndDate } = getDateRange(newsItem);
 
-    // Adjust end date to be the last day of the period
-    const adjustedEndDate = new Date(endDate);
-    adjustedEndDate.setDate(adjustedEndDate.getDate() - 1);
-
+  if (startDate && adjustedEndDate) {
     const startDay = startDate.getDate();
     const endDay = adjustedEndDate.getDate();
     const month = adjustedEndDate.getMonth();
