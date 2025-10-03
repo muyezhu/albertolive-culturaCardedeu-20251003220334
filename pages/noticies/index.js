@@ -53,15 +53,36 @@ function getImageUrl(newsItem) {
 function isWeekendSummary(newsItem) {
   // Check if title contains weekend indicators
   if (newsItem.title) {
-    return newsItem.title.toLowerCase().includes("cap de setmana");
+    const titleLower = newsItem.title.toLowerCase();
+    // Check for various weekend-related keywords
+    if (titleLower.includes("cap de setmana") || 
+        titleLower.includes("del 6 al 8") || 
+        titleLower.includes("divendres") && (titleLower.includes("diumenge") || titleLower.includes("dissabte"))) {
+      return true;
+    }
   }
 
-  // Fallback: check date range duration
-  if (newsItem.start?.dateTime && newsItem.end?.dateTime) {
-    const startDate = new Date(newsItem.start.dateTime);
-    const endDate = new Date(newsItem.end.dateTime);
+  // Check date range duration using the correct properties
+  if (newsItem.startDate && newsItem.endDate) {
+    const startDate = new Date(newsItem.startDate);
+    const endDate = new Date(newsItem.endDate);
+    
+    // Get day of week (0 = Sunday, 5 = Friday, 6 = Saturday)
+    const startDay = startDate.getDay();
+    const endDay = endDate.getDay();
+    
+    // Calculate duration in days
     const daysDiff = Math.ceil((endDate - startDate) / (1000 * 60 * 60 * 24));
-    return daysDiff <= 3; // Weekend summaries are typically 3 days or less
+    
+    // Check if it starts on Friday (5) or Saturday (6) and lasts 2-4 days
+    if ((startDay === 5 || startDay === 6) && daysDiff >= 2 && daysDiff <= 4) {
+      return true;
+    }
+    
+    // Also check if it's a 3-day period regardless of start day
+    if (daysDiff >= 2 && daysDiff <= 3) {
+      return true;
+    }
   }
 
   return false;
@@ -72,9 +93,9 @@ function formatSummaryPeriod(newsItem) {
   const isWeekend = isWeekendSummary(newsItem);
 
   // If we have start and end dates, format the range
-  if (newsItem.start?.dateTime && newsItem.end?.dateTime) {
-    const startDate = new Date(newsItem.start.dateTime);
-    const endDate = new Date(newsItem.end.dateTime);
+  if (newsItem.startDate && newsItem.endDate) {
+    const startDate = new Date(newsItem.startDate);
+    const endDate = new Date(newsItem.endDate);
 
     // Adjust end date to be the last day of the period
     const adjustedEndDate = new Date(endDate);
@@ -82,13 +103,21 @@ function formatSummaryPeriod(newsItem) {
 
     const startDay = startDate.getDate();
     const endDay = adjustedEndDate.getDate();
-    const month = adjustedEndDate.getMonth();
+    const startMonth = startDate.getMonth();
+    const endMonth = adjustedEndDate.getMonth();
     const year = adjustedEndDate.getFullYear();
 
-    const monthName = MONTHS[month];
     const prefix = isWeekend ? "Cap de setmana del" : "Setmana del";
 
-    return `${prefix} ${startDay} al ${endDay} de ${monthName} de ${year}`;
+    // Handle cases where the period spans multiple months
+    if (startMonth === endMonth) {
+      const monthName = MONTHS[endMonth];
+      return `${prefix} ${startDay} al ${endDay} de ${monthName} de ${year}`;
+    } else {
+      const startMonthName = MONTHS[startMonth];
+      const endMonthName = MONTHS[endMonth];
+      return `${prefix} ${startDay} de ${startMonthName} al ${endDay} de ${endMonthName} de ${year}`;
+    }
   }
 
   // Fallback to original formattedStart if available
@@ -344,7 +373,7 @@ export default function NoticiesPage({ newsSummaries, hasError }) {
                             </Link>
                             <time className="text-xs text-gray-500">
                               {formatDateForDisplay(
-                                newsItem.start?.dateTime ||
+                                newsItem.startDate ||
                                   new Date().toISOString()
                               )}
                             </time>
